@@ -686,9 +686,10 @@ function applyStats(s) {
       const b = document.createElement('button');
       b.className = 'choice-btn';
       b.textContent = ch;
-      b.onclick = () => {
-        document.getElementById('userInput').value = ch;
-        sendMessage();
+       b.onclick = () => {
+        appendMessage('user', ch);
+        state.history.push({ role: 'user', content: '[ВЫБОР ВАРИАНТА]: ' + ch });
+        callDeepSeek('[ВЫБОР ВАРИАНТА]: ' + ch, false);
       };
       box.appendChild(b);
     });
