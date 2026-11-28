@@ -357,6 +357,11 @@
           <p id="stNotes">«Пока пусто. Провинциальная дыра с дождём и соснами».</p>
         </details>
       </div>
+        <details class="acc">
+          <summary>🗺️ Карта Оук-Крик</summary>
+          <img src="map.jpg" alt="Карта Оук-Крик" class="map-preview" onerror="this.style.display='none'">
+        </details>
+      </div>
 
       <!-- ВКЛАДКА 2: ВЕЩИ -->
       <div id="tabGear" class="tab-content">
@@ -530,6 +535,13 @@ function openMobileDrawer(tab) {
   closeMobileDrawers();
   document.getElementById('pane' + tab).classList.add('drawer-open');
   document.getElementById('drawerBackdrop').classList.add('open');
+}
+  
+function switchCharTab(tabName, btnEl) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.char-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab' + tabName).classList.add('active');
+  if (btnEl) btnEl.classList.add('active');
 }
 
 function closeMobileDrawers() {
