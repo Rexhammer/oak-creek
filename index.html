@@ -692,11 +692,19 @@ async function callDeepSeek(userText, isInit) {
 
   const apiKey = document.getElementById('apiKey').value.trim();
   const model = document.getElementById('modelSelect').value;
-  const recentHistory = isInit ? [{ role: 'user', content: userText }] : state.history.slice(-24);
+  const cleanHistory = (isInit ? [{ role: 'user', content: userText }] : state.history.slice(-24))
+    .map(m => ({
+      role: m.role,
+      content: m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim()
+    }));
+
+  const currentSnapshot = state.lastStats
+    ? "\n\nТЕКУЩЕЕ СОСТОЯНИЕ И ПАМЯТЬ МИРА (АКТУАЛЬНЫЙ СРЕЗ):\n" + JSON.stringify(state.lastStats)
+    : "";
 
   const messages = [
-    { role: 'system', content: state.lore + '\n\n' + JSON_PROTOCOL },
-    ...recentHistory
+    { role: 'system', content: state.lore + currentSnapshot + '\n\n' + JSON_PROTOCOL },
+    ...cleanHistory
   ];
 
   try {
@@ -711,7 +719,7 @@ async function callDeepSeek(userText, isInit) {
         model: model,
         messages: messages,
         temperature: 0.85,
-        max_tokens: 2200
+        max_tokens: 3500
       })
     });
 
@@ -757,7 +765,16 @@ function undoLast() {
 }
 
 function exportSave() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const saveFile = {
+    version: "2.0",
+    savedAt: new Date().toISOString(),
+    snapshot: state.lastStats,
+    history: state.history.map(m => ({
+      role: m.role,
+      content: m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim()
+    }))
+  };
+  const blob = new Blob([JSON.stringify(saveFile, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'OakCreek_Save_' + new Date().toISOString().slice(0,10) + '.json';
@@ -770,8 +787,9 @@ function importSave(e) {
   const reader = new FileReader();
   reader.onload = ev => {
     try {
-      state = JSON.parse(ev.target.result);
-      localStorage.setItem('oc_lore', state.lore);
+      const loaded = JSON.parse(ev.target.result);
+      state.history = loaded.history || [];
+      state.lastStats = loaded.snapshot || loaded.lastStats || null;
       localStorage.setItem('oc_history', JSON.stringify(state.history));
       if (state.lastStats) {
         localStorage.setItem('oc_stats', JSON.stringify(state.lastStats));
