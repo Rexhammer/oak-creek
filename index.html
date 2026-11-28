@@ -274,42 +274,9 @@
   }
   .tab-content { display: none; }
   .tab-content.active { display: block; }
-  .list-log { white-space: pre-line; font-size: 13px; line-height: 1.5; color: var(--text); }
-  .cheat-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.82);
-    z-index: 200;
-    align-items: center;
-    justify-content: center;
-    padding: 14px;
+  .list-log { white-space: pre-line; font-size: 13px; line-height: 1.5; color: var(--text); } 
   }
-  .cheat-modal.open { display: flex; }
-  .cheat-box {
-    background: var(--panel);
-    border: 1px solid var(--gold);
-    border-radius: 10px;
-    width: 100%;
-    max-width: 520px;
-    max-height: 88dvh;
-    overflow-y: auto;
-    padding: 14px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.9);
-  }
-  .cheat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
-  .cheat-area {
-    width: 100%;
-    height: 180px;
-    background: #0b0d10;
-    border: 1px solid var(--border);
-    color: #9be8a8;
-    font-family: monospace;
-    font-size: 12px;
-    padding: 8px;
-    border-radius: 6px;
-    resize: vertical;
-  }
+  
   .cheat-modal {
     display: none;
     position: fixed;
@@ -521,26 +488,6 @@
       </div>
     </div>
   </div>
-  <div class="cheat-modal" id="cheatModal">
-  <div class="cheat-box">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <h3 style="color:var(--gold); font-size:13px; text-transform:uppercase;">🛠️ Консоль отладки / Мастер-доступ</h3>
-      <button class="btn-sm" onclick="toggleCheatConsole(false)">✕</button>
-    </div>
-    <div class="cheat-grid">
-      <button class="btn-sm" onclick="cheatPreset('cash')">💵 +$5,000 нал</button>
-      <button class="btn-sm" onclick="cheatPreset('heal')">❤️ 100% HP / 0 Скверны</button>
-      <button class="btn-sm" onclick="cheatPreset('car')">⛽ Бак 100% / Идеал R34</button>
-      <button class="btn-sm" onclick="cheatPreset('day')">⏩ +1 день в шапке</button>
-    </div>
-    <label style="display:block; font-size:11px; color:var(--muted); margin-bottom:4px;">Прямой редактор JSON (текущий срез мира):</label>
-    <textarea id="cheatJsonEditor" class="cheat-area"></textarea>
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <button class="send-btn" style="padding:8px 12px; flex:1;" onclick="applyCheatJson()">✅ Применить изменения</button>
-      <button class="btn-sm" onclick="toggleCheatConsole(false)">Закрыть</button>
-    </div>
-  </div>
-</div>
     <div class="cheat-modal" id="cheatModal">
     <div class="cheat-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -869,13 +816,7 @@ async function sendMessage() {
     return;
   }
 if (!text) return;
-
-  if (text.toLowerCase() === 'iseedeadpeople') {
-    input.value = '';
-    toggleCheatConsole(true);
-    return;
-  }
-
+  
   if (!document.getElementById('apiKey').value.trim()) {
     alert('Введи API Key DeepSeek во вкладке Карта / API!');
     return;
@@ -1083,63 +1024,7 @@ function applyCheatJson() {
     alert('Неверный формат JSON! Проверь запятые и кавычки.');
   }
 } 
-  function toggleCheatConsole(open) {
-  const modal = document.getElementById('cheatModal');
-  if (open) {
-    const base = state.lastStats || {
-      header: document.getElementById('topStatus').innerText,
-      health: document.getElementById('stHealth').innerText,
-      corrupt: document.getElementById('stCorrupt').innerText,
-      cash: document.getElementById('stCash').innerText,
-      bank: document.getElementById('stBank').innerText,
-      car: document.getElementById('stCar').innerText,
-      car2: document.getElementById('stCar2').innerText,
-      relations: "Пока никого не встретил",
-      pinned: "",
-      journal: "",
-      safeTop: document.getElementById('stSafeTop').innerText,
-      safeBot: document.getElementById('stSafeBot').innerText
-    };
-    document.getElementById('cheatJsonEditor').value = JSON.stringify(base, null, 2);
-    modal.classList.add('open');
-  } else {
-    modal.classList.remove('open');
-  }
-}
 
-function cheatPreset(type) {
-  const editor = document.getElementById('cheatJsonEditor');
-  try {
-    const data = JSON.parse(editor.value);
-    if (type === 'cash') {
-      const cur = parseInt((data.cash || '$1500').replace(/[^0-9]/g, ''), 10) || 0;
-      data.cash = '$' + (cur + 5000).toLocaleString('en-US');
-    } else if (type === 'heal') {
-      data.health = '100% | Бодр';
-      data.corrupt = '0/4 | ' + ((data.corrupt || '').split('|')[1] || '177 см').trim();
-    } else if (type === 'car') {
-      data.car = 'Бак: 100% | Идеальное | Сток+ (~340 л.с.)';
-    } else if (type === 'day') {
-      data.header = (data.header || '📅 День 1').replace(/День\s+(\d+)/, (_, d) => 'День ' + (Number(d) + 1));
-    }
-    editor.value = JSON.stringify(data, null, 2);
-  } catch (e) {
-    alert('Ошибка в JSON-редакторе!');
-  }
-}
-
-function applyCheatJson() {
-  try {
-    const parsed = JSON.parse(document.getElementById('cheatJsonEditor').value);
-    state.lastStats = parsed;
-    localStorage.setItem('oc_stats', JSON.stringify(parsed));
-    applyStats(parsed);
-    toggleCheatConsole(false);
-    appendMessage('system', '👁️ Туман войны снят: параметры мира обновлены.');
-  } catch (e) {
-    alert('Неверный формат JSON! Проверь запятые и кавычки.');
-  }
-}
 </script>
 </body>
 </html>
