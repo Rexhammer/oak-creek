@@ -537,19 +537,12 @@ function openMobileDrawer(tab) {
   document.getElementById('drawerBackdrop').classList.add('open');
 }
   
-function switchCharTab(tabName, btnEl) {
-  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.char-tab').forEach(el => el.classList.remove('active'));
-  document.getElementById('tab' + tabName).classList.add('active');
-  if (btnEl) btnEl.classList.add('active');
-}
-
 function closeMobileDrawers() {
   document.getElementById('paneChar').classList.remove('drawer-open');
   document.getElementById('paneExtra').classList.remove('drawer-open');
   document.getElementById('drawerBackdrop').classList.remove('open');
 }
-  
+
 function switchCharTab(tabName, btnEl) {
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.char-tab').forEach(el => el.classList.remove('active'));
