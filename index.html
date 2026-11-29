@@ -931,7 +931,7 @@ function undoLast() {
   }
 }
 
-function exportSave() {
+unction exportSave() {
   const saveFile = {
     version: "2.0",
     savedAt: new Date().toISOString(),
@@ -946,6 +946,7 @@ function exportSave() {
   a.href = URL.createObjectURL(blob);
   a.download = 'OakCreek_Save_' + new Date().toISOString().slice(0,10) + '.json';
   a.click();
+}
   reader.readAsText(file, 'UTF-8');
   e.target.value = '';
 }
