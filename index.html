@@ -672,8 +672,6 @@ function loadMasterFile(e) {
   reader.readAsText(file, 'UTF-8');
 }
 
-  e.target.value = '';
-}
 
 function previewMap(e) {
   const file = e.target.files.item(0);
@@ -973,6 +971,7 @@ function importSave(e) {
     }
   };
   reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
 }
 
 let secretTapCount = 0;
