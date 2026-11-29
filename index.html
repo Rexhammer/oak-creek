@@ -857,9 +857,12 @@ async function callDeepSeek(userText, isInit) {
     ? `\n\n[СИСТЕМНЫЙ БРОСОК МОНЕТЫ £1: выпал ${Math.random() < 0.5 ? 'ОРЁЛ (удача / риск оправдан)' : 'РЕШКА (мелкое осложнение / помеха)'}. Честно опиши звонкий щелчок фунта в пальцах и отыграй этот исход!]`
     : "";
 
-  const currentSnapshot = state.lastStats
-    ? "\n\nТЕКУЩЕЕ СОСТОЯНИЕ И ПАМЯТЬ МИРА (АКТУАЛЬНЫЙ СРЕЗ):\n" + JSON.stringify(state.lastStats)
-    : "";
+  let currentSnapshot = "";
+  if (state.lastStats) {
+    const snapForApi = Object.assign({}, state.lastStats);
+    delete snapForApi.choices;
+    currentSnapshot = "\n\nТЕКУЩЕЕ СОСТОЯНИЕ И ПАМЯТЬ МИРА (АКТУАЛЬНЫЙ СРЕЗ):\n" + JSON.stringify(snapForApi);
+  }
 
   const messages = [
     { role: 'system', content: state.lore + currentSnapshot + coinResult + '\n\n' + JSON_PROTOCOL },
