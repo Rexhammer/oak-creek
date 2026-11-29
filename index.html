@@ -846,11 +846,19 @@ async function callDeepSeek(userText, isInit) {
 
   const apiKey = document.getElementById('apiKey').value.trim();
   const model = document.getElementById('modelSelect').value;
-  const cleanHistory = (isInit ? [{ role: 'user', content: userText }] : state.history.slice(-24))
-    .map(m => ({
-      role: m.role,
-      content: m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim()
-    }));
+
+  const recent = isInit ? [{ role: 'user', content: userText }] : state.history.slice(-16);
+  const cleanHistory = recent.map((m, idx) => {
+    const isLastAssistant = m.role === 'assistant' && idx >= recent.length - 2;
+    let content = isLastAssistant
+      ? m.content.trim()
+      : m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
+
+    if (idx === recent.length - 1 && m.role === 'user') {
+      content += '\n\n[СИСТЕМА: В конце ответа ОБЯЗАТЕЛЬНО выведи блок <state>...</state> с валидным JSON и 3–4 НОВЫМИ вариантами в "choices" строго под эту сцену. Внутри строк JSON используй только кавычки-ёлочки «» и не ставь переносы строк.]';
+    }
+    return { role: m.role, content };
+  });
 
   const coinFlipped = /монет|фунт|£1|орел|орёл|решк/i.test(userText);
   const coinResult = coinFlipped
@@ -861,7 +869,7 @@ async function callDeepSeek(userText, isInit) {
   if (state.lastStats) {
     const snapForApi = Object.assign({}, state.lastStats);
     delete snapForApi.choices;
-    currentSnapshot = "\n\nТЕКУЩЕЕ СОСТОЯНИЕ И ПАМЯТЬ МИРА (АКТУАЛЬНЫЙ СРЕЗ):\n" + JSON.stringify(snapForApi);
+    currentSnapshot = "\n\nТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\n" + JSON.stringify(snapForApi);
   }
 
   const messages = [
@@ -901,14 +909,17 @@ async function callDeepSeek(userText, isInit) {
           .replace(/[\r\n]+/g, ' ');
         parsed = JSON.parse(cleanJson);
       } catch (e) {
-        console.warn('Основной JSON.parse сбился, вытаскиваем choices напрямую:', e);
-        const chMatch = rawBlock.match(/"choices"\s*:\s*\[([\s\S]*?)\]/);
-        if (chMatch) {
-          const items = chMatch.at(1).match(/"((?:\\.|[^"\\])*)"/g);
-          if (items && items.length > 0) {
-            parsed = Object.assign({}, state.lastStats || {}, {
-              choices: items.map(s => s.slice(1, -1).replace(/\\"/g, '"'))
-            });
+        const chIdx = rawBlock.indexOf('"choices"');
+        if (chIdx !== -1) {
+          const arrStart = rawBlock.indexOf('[', chIdx);
+          const arrEnd = rawBlock.lastIndexOf(']');
+          if (arrStart !== -1 && arrEnd > arrStart) {
+            try {
+              const arr = JSON.parse(rawBlock.slice(arrStart, arrEnd + 1).replace(/,\s*\]/g, ']'));
+              if (Array.isArray(arr) && arr.length > 0) {
+                parsed = Object.assign({}, state.lastStats || {}, { choices: arr });
+              }
+            } catch (e2) {}
           }
         }
       }
@@ -929,6 +940,7 @@ async function callDeepSeek(userText, isInit) {
     btn.textContent = 'ХОД';
   }
 }
+  
 function undoLast() {
   if (state.history.length < 2) return;
   state.history.splice(-2, 2);
