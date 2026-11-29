@@ -814,7 +814,7 @@ async function startNewGame() {
     box.innerHTML = '';
     box.classList.add('collapsed');
     if (arrow) arrow.innerText = '▾';
-    await callDeepSeek('Начинай игру строго с Раздела 27 (утро вторника, 4 сентября 2007 года, парковка Oak Creek High).', true);
+    await callDeepSeek('Начинай игру строго с Раздела 27 (утро вторника, 4 сентября 2007 года, парковка Oak Creek High). ОБЯЗАТЕЛЬНО заверши ответ валидным JSON-блоком <state> с 3–4 конкретными вариантами действий в массиве "choices".', true);
   };
   box.appendChild(startBtn);
 }
