@@ -320,7 +320,8 @@
     <div class="top-actions">
       <button class="btn-sm" onclick="openMobileDrawer('Char')" id="btnCharMobile" title="Чарник и инвентарь">📋</button>
       <button class="btn-sm" onclick="toggleDesktopExtra()" id="btnExtraDesktop" title="Карта и настройки API">🗺️</button>
-      <button class="btn-sm" onclick="exportSave()" title="Быстрое сохранение">💾</button>
+      <button class="btn-sm" onclick="exportSave()" title="Сохранить игру в файл">💾</button>
+      <button class="btn-sm" onclick="document.getElementById('importFile').click()" title="Загрузить игру из файла">📂</button>
       <button class="btn-sm" onclick="undoLast()" title="Откат последнего хода">↩️</button>
     </div>
   </div>
@@ -558,9 +559,16 @@ const JSON_PROTOCOL = [
 
 let state = {
   lore: localStorage.getItem('oc_lore') || DEFAULT_LORE,
-  history: JSON.parse(localStorage.getItem('oc_history') || '[]'),
-  lastStats: JSON.parse(localStorage.getItem('oc_stats') || 'null')
+  history: JSON.parse(sessionStorage.getItem('oc_temp_history') || '[]'),
+  lastStats: JSON.parse(sessionStorage.getItem('oc_temp_buffer') || 'null')
 };
+
+window.addEventListener('beforeunload', e => {
+  if (state.history.length > 1) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 window.onload = async () => {
   document.getElementById('apiKey').value = localStorage.getItem('oc_api_key') || '';
@@ -771,7 +779,9 @@ async function startNewGame() {
   }
   if (state.history.length > 0 && !confirm('Начать новую игру? Текущий прогресс будет перезаписан.')) return;
   state.history = [];
-  localStorage.removeItem('oc_history');
+  state.lastStats = null;
+  sessionStorage.removeItem('oc_temp_history');
+  sessionStorage.removeItem('oc_temp_buffer');
   const log = document.getElementById('chatLog');
   log.innerHTML = '';
 
@@ -785,7 +795,7 @@ async function startNewGame() {
 
   appendMessage('assistant', introText);
   state.history.push({ role: 'assistant', content: introText });
-  localStorage.setItem('oc_history', JSON.stringify(state.history));
+  sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
 
   const box = document.getElementById('choicesBox');
   const arrow = document.getElementById('choicesArrow');
@@ -811,13 +821,13 @@ async function startNewGame() {
 async function sendMessage() {
   const input = document.getElementById('userInput');
   const text = input.value.trim();
-    if (text.toLowerCase() === 'iseedeadpeople') {
+  if (text.toLowerCase() === 'iseedeadpeople') {
     input.value = '';
     toggleCheatConsole(true);
     return;
   }
-if (!text) return;
-  
+  if (!text) return;
+
   if (!document.getElementById('apiKey').value.trim()) {
     alert('Введи API Key DeepSeek во вкладке Карта / API!');
     return;
@@ -840,7 +850,7 @@ async function callDeepSeek(userText, isInit) {
       role: m.role,
       content: m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim()
     }));
-  
+
   const coinFlipped = /монет|фунт|£1|орел|орёл|решк/i.test(userText);
   const coinResult = coinFlipped
     ? `\n\n[СИСТЕМНЫЙ БРОСОК МОНЕТЫ £1: выпал ${Math.random() < 0.5 ? 'ОРЁЛ (удача / риск оправдан)' : 'РЕШКА (мелкое осложнение / помеха)'}. Честно опиши звонкий щелчок фунта в пальцах и отыграй этот исход!]`
@@ -850,7 +860,7 @@ async function callDeepSeek(userText, isInit) {
     ? "\n\nТЕКУЩЕЕ СОСТОЯНИЕ И ПАМЯТЬ МИРА (АКТУАЛЬНЫЙ СРЕЗ):\n" + JSON.stringify(state.lastStats)
     : "";
 
-    const messages = [
+  const messages = [
     { role: 'system', content: state.lore + currentSnapshot + coinResult + '\n\n' + JSON_PROTOCOL },
     ...cleanHistory
   ];
@@ -883,7 +893,7 @@ async function callDeepSeek(userText, isInit) {
         const rawJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1');
         const parsed = JSON.parse(rawJson);
         state.lastStats = parsed;
-        localStorage.setItem('oc_stats', JSON.stringify(parsed));
+        sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
       } catch (e) {
         console.warn('Ошибка парсинга <state>:', e);
@@ -892,7 +902,7 @@ async function callDeepSeek(userText, isInit) {
 
     appendMessage('assistant', cleanText);
     state.history.push({ role: 'assistant', content: rawReply });
-    localStorage.setItem('oc_history', JSON.stringify(state.history));
+    sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
   } catch (err) {
     appendMessage('system', '❌ Ошибка API DeepSeek: ' + err.message);
   } finally {
@@ -900,11 +910,10 @@ async function callDeepSeek(userText, isInit) {
     btn.textContent = 'ХОД';
   }
 }
-
 function undoLast() {
   if (state.history.length < 2) return;
   state.history.splice(-2, 2);
-  localStorage.setItem('oc_history', JSON.stringify(state.history));
+  sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
   renderHistory();
   const lastGm = [...state.history].reverse().find(m => m.role === 'assistant');
   if (lastGm) {
@@ -914,7 +923,7 @@ function undoLast() {
         const rawJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1');
         const parsed = JSON.parse(rawJson);
         state.lastStats = parsed;
-        localStorage.setItem('oc_stats', JSON.stringify(parsed));
+        sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
       } catch (e) {}
     }
@@ -947,9 +956,9 @@ function importSave(e) {
       const loaded = JSON.parse(ev.target.result);
       state.history = loaded.history || [];
       state.lastStats = loaded.snapshot || loaded.lastStats || null;
-      localStorage.setItem('oc_history', JSON.stringify(state.history));
+      sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
       if (state.lastStats) {
-        localStorage.setItem('oc_stats', JSON.stringify(state.lastStats));
+        sessionStorage.setItem('oc_temp_buffer', JSON.stringify(state.lastStats));
         applyStats(state.lastStats);
       }
       renderHistory();
@@ -960,6 +969,7 @@ function importSave(e) {
   };
   reader.readAsText(file, 'UTF-8');
 }
+
 let secretTapCount = 0;
 let secretTapTimer = null;
 
@@ -1031,15 +1041,14 @@ function applyCheatJson() {
   try {
     const parsed = JSON.parse(document.getElementById('cheatJsonEditor').value);
     state.lastStats = parsed;
-    localStorage.setItem('oc_stats', JSON.stringify(parsed));
+    sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
     applyStats(parsed);
     toggleCheatConsole(false);
     appendMessage('system', '🛠️ Параметры мира обновлены через консоль отладки.');
   } catch (e) {
     alert('Неверный формат JSON! Проверь запятые и кавычки.');
   }
-} 
-
+}
 </script>
 </body>
 </html>
