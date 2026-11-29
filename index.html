@@ -545,8 +545,7 @@ const JSON_PROTOCOL = [
   '  "safeTop": "$1,350 нал (пачка), британская SIM-карта",',
   '  "safeBot": "пусто",',
   '  "garage": "верстак, тиски, слесарный набор, сварка, болгарка, точило",',
-  '  "notes": "Пока пусто. Провинциальная дыра с дождём и соснами",',
-  '  "choices": ["Конкретное действие 1 под текущую сцену", "Конкретное действие 2", "Конкретное действие 3"]',
+  '  "notes": "Пока пусто. Провинциальная дыра с дождём и соснами"',
   "}",
   "</state>",
   "2. ФОРМАТ ТЕКСТА: не дублируй шапку и чарник в тексте сцены. Дели описания и реплики (с тире — с новой строки) на короткие абзацы. Пиши живым разговорным языком без нуарного пафоса.Если ход начинается с [ВЫБОР ВАРИАНТА], сначала отыграй от третьего лица действия (*в звёздочках*) и живую реплику Чейза в его стиле, а затем ответ NPC; если игрок написал сцену сам — не пиши за него.Если игрок использует [В БЛОКНОТ: ...] или записывает мысль в блокнот в ходе (и блокнот при нём), перепиши заметку коротким текстом от первого лица в стиле Чейза Уокера и допиши в накопительное поле 'notes'.Текст в (круглых скобках) — это внутренние мысли Чейза: NPC их не слышат, но ГМ обязан подсветить в сцене детали, на которых сфокусирована мысль, и подстроить под неё варианты в 'choices'. Через 15 мин после драки добавляй в 'health' откат адреналина (тремор на мелкую моторику) — он сразу снимается чаем или самокруткой, либо гарантированно проходит сам через 45–60 минут игрового времени.В поле 'choices' блока <state> ВСЕГДА генерируй 3–4 НОВЫХ, уникальных и конкретных действия строго под текущую сцену и собеседника (никогда не пиши заглушки «Вариант 1» и не повторяй старые кнопки!).",
@@ -898,39 +897,36 @@ async function callDeepSeek(userText, isInit) {
 
     const rawReply = data.choices.at(0).message.content;
     const match = rawReply.match(/<state>([\s\S]*?)<\/state>/);
-    const cleanText = rawReply.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
+    let cleanText = rawReply.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
+
+    let extractedChoices = [];
+    const lines = cleanText.split('\n');
+    while (lines.length > 0 && /^\s*[1-4][\.\)]\s+/.test(lines[lines.length - 1])) {
+      const line = lines.pop().replace(/^\s*[1-4][\.\)]\s+/, '').trim();
+      if (line) extractedChoices.unshift(line);
+    }
+    if (lines.length > 0 && /варианты действий|что сделает чейз|дальнейшие действия/i.test(lines[lines.length - 1])) {
+      lines.pop();
+    }
+    cleanText = lines.join('\n').trim();
 
     if (match) {
-      const rawBlock = match.at(1).trim();
-      let parsed = null;
       try {
-        const cleanJson = rawBlock
-          .replace(/,\s*([}\]])/g, '$1')
-          .replace(/[\r\n]+/g, ' ');
-        parsed = JSON.parse(cleanJson);
-      } catch (e) {
-        const chIdx = rawBlock.indexOf('"choices"');
-        if (chIdx !== -1) {
-          const arrStart = rawBlock.indexOf('[', chIdx);
-          const arrEnd = rawBlock.lastIndexOf(']');
-          if (arrStart !== -1 && arrEnd > arrStart) {
-            try {
-              const arr = JSON.parse(rawBlock.slice(arrStart, arrEnd + 1).replace(/,\s*\]/g, ']'));
-              if (Array.isArray(arr) && arr.length > 0) {
-                parsed = Object.assign({}, state.lastStats || {}, { choices: arr });
-              }
-            } catch (e2) {}
-          }
-        }
-      }
-      if (parsed) {
+        const cleanJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1').replace(/[\r\n]+/g, ' ');
+        const parsed = JSON.parse(cleanJson);
+        parsed.choices = extractedChoices;
         state.lastStats = parsed;
         sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
+      } catch (e) {
+        if (extractedChoices.length > 0) applyStats({ choices: extractedChoices });
       }
+    } else if (extractedChoices.length > 0) {
+      applyStats({ choices: extractedChoices });
     }
 
     appendMessage('assistant', cleanText);
+
     state.history.push({ role: 'assistant', content: rawReply });
     sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
   } catch (err) {
