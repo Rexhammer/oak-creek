@@ -893,14 +893,29 @@ async function callDeepSeek(userText, isInit) {
     const cleanText = rawReply.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
 
     if (match) {
+      const rawBlock = match.at(1).trim();
+      let parsed = null;
       try {
-        const rawJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1');
-        const parsed = JSON.parse(rawJson);
+        const cleanJson = rawBlock
+          .replace(/,\s*([}\]])/g, '$1')
+          .replace(/[\r\n]+/g, ' ');
+        parsed = JSON.parse(cleanJson);
+      } catch (e) {
+        console.warn('Основной JSON.parse сбился, вытаскиваем choices напрямую:', e);
+        const chMatch = rawBlock.match(/"choices"\s*:\s*\[([\s\S]*?)\]/);
+        if (chMatch) {
+          const items = chMatch.at(1).match(/"((?:\\.|[^"\\])*)"/g);
+          if (items && items.length > 0) {
+            parsed = Object.assign({}, state.lastStats || {}, {
+              choices: items.map(s => s.slice(1, -1).replace(/\\"/g, '"'))
+            });
+          }
+        }
+      }
+      if (parsed) {
         state.lastStats = parsed;
         sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
-      } catch (e) {
-        console.warn('Ошибка парсинга <state>:', e);
       }
     }
 
