@@ -670,7 +670,9 @@ function loadMasterFile(e) {
     st.style.color = '#38a169';
   };
   reader.readAsText(file, 'UTF-8');
-  function importSave(e) {
+}
+  
+function importSave(e) {
   const file = e.target.files.item(0);
   if (!file) return;
   const reader = new FileReader();
