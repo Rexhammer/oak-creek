@@ -879,7 +879,8 @@ async function callDeepSeek(userText, isInit) {
   if (state.lastStats) {
     const snapForApi = Object.assign({}, state.lastStats);
     delete snapForApi.choices;
-    currentSnapshot = "\n\nТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\n" + JSON.stringify(snapForApi);
+    currentSnapshot = "\n\nТЕКУЩЕЕ СОСТОЯНИЕ МИРА (ОБЯЗАТЕЛЬНО СОХРАНЯТЬ И ДОПОЛНЯТЬ, НЕ ОБНУЛЯТЬ!):\n" + JSON.stringify(snapForApi) +
+      `\n[КРИТИЧНО — ПАМЯТЬ NPC: Чейз УЖЕ знаком с этими людьми (${snapForApi.contacts || 'пока никого'}). Отношения: ${snapForApi.relations || 'нет'}. Активные дела: ${snapForApi.quests || 'нет'}. ЗАПРЕЩЕНО делать вид, что вы не знакомы, если персонаж есть в этом списке!]`;
   }
 
   const messages = [
@@ -922,15 +923,34 @@ async function callDeepSeek(userText, isInit) {
     cleanText = lines.join('\n').trim();
 
     if (match) {
+      const rawBlock = match.at(1).trim();
+      let parsed = null;
       try {
-        const cleanJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1').replace(/[\r\n]+/g, ' ');
-        const parsed = JSON.parse(cleanJson);
+        const cleanJson = rawBlock.replace(/,\s*([}\]])/g, '$1').replace(/[\r\n]+/g, ' ');
+        parsed = JSON.parse(cleanJson);
+      } catch (e) {
+        parsed = Object.assign({}, state.lastStats || {});
+        const keys = ['header','health','corrupt','cash','bank','car','car2','school','skills','rep','debts','relations','pinned','journal','contacts','quests','wear','pockets','wallet','hands','bag','cabin','trunk','home','safeTop','safeBot','garage','notes'];
+        keys.forEach(k => {
+          const m = rawBlock.match(new RegExp('"' + k + '"\\s*:\\s*"([^"]*)"'));
+          if (m && m) parsed[k] = m;
+        });
+      }
+
+      if (parsed) {
+        const keepIfEmpty = ['contacts', 'relations', 'quests', 'pinned', 'journal'];
+        keepIfEmpty.forEach(k => {
+          if (state.lastStats && state.lastStats[k] && (!parsed[k] || /пока никого|пусто|активных договорённостей пока нет/i.test(parsed[k]))) {
+            parsed[k] = state.lastStats[k];
+          }
+        });
+
         parsed.choices = extractedChoices;
         state.lastStats = parsed;
         sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
-      } catch (e) {
-        if (extractedChoices.length > 0) applyStats({ choices: extractedChoices });
+      } else if (extractedChoices.length > 0) {
+        applyStats({ choices: extractedChoices });
       }
     } else if (extractedChoices.length > 0) {
       applyStats({ choices: extractedChoices });
