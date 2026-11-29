@@ -671,28 +671,7 @@ function loadMasterFile(e) {
   };
   reader.readAsText(file, 'UTF-8');
 }
-  
-function importSave(e) {
-  const file = e.target.files.item(0);
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      const loaded = JSON.parse(ev.target.result);
-      state.history = loaded.history || [];
-      state.lastStats = loaded.snapshot || loaded.lastStats || null;
-      sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
-      if (state.lastStats) {
-        sessionStorage.setItem('oc_temp_buffer', JSON.stringify(state.lastStats));
-        applyStats(state.lastStats);
-      }
-      renderHistory();
-      alert('Сейв успешно загружен!');
-    } catch (err) {
-      alert('Ошибка чтения файла сейва!');
-    }
-  };
-  reader.readAsText(file, 'UTF-8');
+
   e.target.value = '';
 }
 
@@ -969,6 +948,8 @@ function exportSave() {
   a.href = URL.createObjectURL(blob);
   a.download = 'OakCreek_Save_' + new Date().toISOString().slice(0,10) + '.json';
   a.click();
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
 }
 
 function importSave(e) {
