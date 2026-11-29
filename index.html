@@ -910,7 +910,13 @@ function undoLast() {
   if (lastGm) {
     const match = lastGm.content.match(/<state>([\s\S]*?)<\/state>/);
     if (match) {
-      try { applyStats(JSON.parse(match.at(1).trim())); } catch (e) {}
+      try {
+        const rawJson = match.at(1).trim().replace(/,\s*([}\]])/g, '$1');
+        const parsed = JSON.parse(rawJson);
+        state.lastStats = parsed;
+        localStorage.setItem('oc_stats', JSON.stringify(parsed));
+        applyStats(parsed);
+      } catch (e) {}
     }
   }
 }
