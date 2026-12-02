@@ -441,18 +441,23 @@
       </div>
 
       <!-- ВКЛАДКА 3: СВЯЗИ И ДЕЛА -->
+      <!-- ВКЛАДКА 3: СВЯЗИ И ДЕЛА -->
       <div id="tabSocial" class="tab-content">
-        <div class="card">
-          <h3>🎯 Журнал встреч и дел</h3>
+        <details class="acc" open>
+          <summary>🎯 Журнал встреч и дел</summary>
           <div id="stQuests" class="list-log">Пока активных договорённостей нет.</div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>📞 Справочник контактов (RAZR / Знакомые)</h3>
-          <div id="stContacts" class="list-log">• Кассиан Вейл (опекун, номер в RAZR)</div>
-        </div>
+        <details class="acc" open>
+          <summary>📞 Номера в Motorola RAZR</summary>
+          <div id="stPhones" class="list-log">• Кассиан Вейл (опекун, номер в RAZR)</div>
+        </details>
+
+        <details class="acc" open>
+          <summary>👥 Знакомые (без номера)</summary>
+          <div id="stPeople" class="list-log">Пока никого нет.</div>
+        </details>
       </div>
-    </div>
 
     <div class="pane pane-extra" id="paneExtra">
       <button class="drawer-close" onclick="closeMobileDrawers()">✕ Вернуться к сюжету</button>
@@ -756,8 +761,39 @@ function applyStats(s) {
   if (s.skills) document.getElementById('stSkills').innerText = s.skills;
   if (s.rep) document.getElementById('stRep').innerText = s.rep;
   if (s.debts) document.getElementById('stDebts').innerText = 'Долги/рычаги: ' + s.debts;
-  if (s.contacts) document.getElementById('stContacts').innerText = s.contacts;
-  if (s.quests) document.getElementById('stQuests').innerText = s.quests;
+  if (s.contacts) {
+    const lines = s.contacts
+      .replace(/\\n/g, '\n')
+      .replace(/\s*;\s*/g, '\n')
+      .replace(/\s+•\s*/g, '\n')
+      .split('\n')
+      .map(l => l.replace(/^[•\-\*]\s*/, '').trim())
+      .filter(Boolean);
+
+    const phones = [];
+    const people = [];
+
+    lines.forEach(item => {
+      if (/в\s*razr|телефон|номер\s*есть|записан\s*номер/i.test(item) && !/без\s*номера|нет\s*номера/i.test(item)) {
+        phones.push('• ' + item);
+      } else {
+        people.push('• ' + item);
+      }
+    });
+
+    document.getElementById('stPhones').innerText = phones.length > 0 ? phones.join('\n') : 'В памяти телефона номеров пока нет.';
+    document.getElementById('stPeople').innerText = people.length > 0 ? people.join('\n') : 'Других знакомых пока нет.';
+  }
+
+  if (s.quests) {
+    const formattedQuests = s.quests
+      .replace(/\\n/g, '\n')
+      .replace(/\s*;\s*/g, '\n• ')
+      .replace(/\s+•\s*/g, '\n• ')
+      .trim();
+    document.getElementById('stQuests').innerText = formattedQuests;
+  }
+
   if (s.wear) document.getElementById('stWear').innerText = s.wear;
   if (s.pockets) document.getElementById('stPockets').innerText = s.pockets;
   if (s.wallet) document.getElementById('stWallet').innerText = s.wallet;
