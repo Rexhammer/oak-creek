@@ -653,8 +653,15 @@ function toggleChoices() {
 
 function insertTag(text) {
   const input = document.getElementById('userInput');
-  input.value += (input.value ? ' ' : '') + text;
+  const prefix = input.value ? ' ' : '';
+  input.value += prefix + text;
   input.focus();
+  if (text.endsWith(': ]') || text.endsWith(': ))')) {
+    const offset = text.endsWith(': ))') ? 2 : 1;
+    input.setSelectionRange(input.value.length - offset, input.value.length - offset);
+  } else if (text === '(...)' || text === '*...*') {
+    input.setSelectionRange(input.value.length - 4, input.value.length - 1);
+  }
 }
 
 function loadMasterFile(e) {
@@ -865,7 +872,7 @@ async function callDeepSeek(userText, isInit) {
       : m.content.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
 
     if (idx === recent.length - 1 && m.role === 'user') {
-      content += '\n\n[СИСТЕМА: В конце ответа ОБЯЗАТЕЛЬНО выведи блок <state>...</state> с валидным JSON и 3–4 НОВЫМИ вариантами в "choices" строго под эту сцену. Внутри строк JSON используй только кавычки-ёлочки «» и не ставь переносы строк.]';
+      content += '\n\n[СИСТЕМА: В конце текста сцены (строго ПЕРЕД блоком <state>) напиши 3–4 новых варианта действий нумерованным списком (1. ... 2. ... 3. ...), затем выведи валидный блок <state>...</state>.]';
     }
     return { role: m.role, content };
   });
@@ -888,6 +895,15 @@ async function callDeepSeek(userText, isInit) {
     ...cleanHistory
   ];
 
+  const payload = {
+    model: model,
+    messages: messages,
+    max_tokens: model === 'deepseek-reasoner' ? 6000 : 3500
+  };
+  if (model !== 'deepseek-reasoner') {
+    payload.temperature = 0.85;
+  }
+
   try {
     const endpoint = 'https://' + 'api.' + 'deepseek.com' + '/chat/completions';
     const res = await fetch(endpoint, {
@@ -896,18 +912,13 @@ async function callDeepSeek(userText, isInit) {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + apiKey
       },
-      body: JSON.stringify({
-        model: model,
-        messages: messages,
-        temperature: 0.85,
-        max_tokens: 3500
-      })
+      body: JSON.stringify(payload)
     });
 
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
 
-    const rawReply = data.choices.at(0).message.content;
+    const rawReply = data.choices[0].message.content;
     const match = rawReply.match(/<state>([\s\S]*?)<\/state>/);
     let cleanText = rawReply.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
 
@@ -923,7 +934,7 @@ async function callDeepSeek(userText, isInit) {
     cleanText = lines.join('\n').trim();
 
     if (match) {
-      const rawBlock = match.at(1).trim();
+      const rawBlock = match[1].trim();
       let parsed = null;
       try {
         const cleanJson = rawBlock.replace(/,\s*([}\]])/g, '$1').replace(/[\r\n]+/g, ' ');
@@ -933,14 +944,14 @@ async function callDeepSeek(userText, isInit) {
         const keys = ['header','health','corrupt','cash','bank','car','car2','school','skills','rep','debts','relations','pinned','journal','contacts','quests','wear','pockets','wallet','hands','bag','cabin','trunk','home','safeTop','safeBot','garage','notes'];
         keys.forEach(k => {
           const m = rawBlock.match(new RegExp('"' + k + '"\\s*:\\s*"([^"]*)"'));
-          if (m && m) parsed[k] = m;
+          if (m && m[1]) parsed[k] = m[1];
         });
       }
 
       if (parsed) {
         const keepIfEmpty = ['contacts', 'relations', 'quests', 'pinned', 'journal'];
         keepIfEmpty.forEach(k => {
-          if (state.lastStats && state.lastStats[k] && (!parsed[k] || /пока никого|пусто|активных договорённостей пока нет/i.test(parsed[k]))) {
+          if (state.lastStats && state.lastStats[k] && (!parsed[k] || /^(?:пока никого не встретил|пока никого|пусто|активных договорённостей пока нет)\.?$/i.test(parsed[k].trim()))) {
             parsed[k] = state.lastStats[k];
           }
         });
@@ -949,15 +960,12 @@ async function callDeepSeek(userText, isInit) {
         state.lastStats = parsed;
         sessionStorage.setItem('oc_temp_buffer', JSON.stringify(parsed));
         applyStats(parsed);
-      } else if (extractedChoices.length > 0) {
-        applyStats({ choices: extractedChoices });
       }
     } else if (extractedChoices.length > 0) {
       applyStats({ choices: extractedChoices });
     }
 
     appendMessage('assistant', cleanText);
-
     state.history.push({ role: 'assistant', content: rawReply });
     sessionStorage.setItem('oc_temp_history', JSON.stringify(state.history));
   } catch (err) {
@@ -967,7 +975,7 @@ async function callDeepSeek(userText, isInit) {
     btn.textContent = 'ХОД';
   }
 }
-  
+
 function undoLast() {
   if (state.history.length < 2) return;
   state.history.splice(-2, 2);
